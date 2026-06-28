@@ -1,0 +1,14 @@
+export { projectService } from "./project.service";
+export { activityService } from "./activity.service";
+export { skillService } from "./skill.service";
+export { technologyService } from "./technology.service";
+export { achievementService } from "./achievement.service";
+export { experienceService } from "./experience.service";
+export { articleService } from "./article.service";
+export { videoService } from "./video.service";
+export { mediaService } from "./media.service";
+export { resumeService } from "./resume.service";
+export { settingsService } from "./settings.service";
+export { relationService } from "./relation.service";
+export { revisionService } from "./revision.service";
+export { tagService } from "./tag.service";

@@ -1,0 +1,580 @@
+// Prisma schema — SamyaakOS
+// Neon PostgreSQL · Better Auth · Entity graph · Postgres FTS
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["fullTextSearchPostgres"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum EntityType {
+  PROJECT
+  ACTIVITY
+  SKILL
+  TECHNOLOGY
+  ACHIEVEMENT
+  EXPERIENCE
+  ARTICLE
+  VIDEO
+  MEDIA
+  RESUME
+  NAVIGATION_ACTION
+  TAG
+}
+
+enum RelationType {
+  USES_TECHNOLOGY
+  DEMONSTRATES_SKILL
+  RELATED_ACTIVITY
+  RELATED_ARTICLE
+  RELATED_VIDEO
+  RELATED_ACHIEVEMENT
+  RELATED_PROJECT
+  RELATED_SKILL
+  RELATED_TECHNOLOGY
+  PART_OF_EXPERIENCE
+  FEATURED_ON
+  HAS_MEDIA
+}
+
+enum MediaKind {
+  IMAGE
+  VIDEO
+  PDF
+  DOCUMENT
+  DIAGRAM
+  OTHER
+}
+
+enum ActivityCategory {
+  COMMIT
+  RELEASE
+  ARTICLE
+  PROJECT_UPDATE
+  ACHIEVEMENT
+  SPEAKING
+  LEARNING
+  OTHER
+}
+
+enum SettingNamespace {
+  SITE
+  HOMEPAGE
+  BOOT
+  NAVIGATION
+  SEO
+  THEME
+  CONTACT
+  TERMINAL
+  PORTFOLIO
+}
+
+enum NavigationLocation {
+  HEADER
+  FOOTER
+  SIDEBAR
+  PALETTE
+}
+
+// ─── Auth (Better Auth) ──────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  sessions      Session[]
+  accounts      Account[]
+  revisions     ContentRevision[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+// ─── Tags ────────────────────────────────────────────────────────────────────
+
+model Tag {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  slug      String   @unique
+  createdAt DateTime @default(now())
+
+  entities  TagOnEntity[]
+}
+
+model TagOnEntity {
+  id         String     @id @default(cuid())
+  tagId      String
+  tag        Tag        @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  entityType EntityType
+  entityId   String
+
+  @@unique([tagId, entityType, entityId])
+  @@index([entityType, entityId])
+}
+
+// ─── Search ──────────────────────────────────────────────────────────────────
+
+model SearchAlias {
+  id         String     @id @default(cuid())
+  alias      String
+  entityType EntityType
+  entityId   String
+  boost      Int        @default(0)
+  createdAt  DateTime   @default(now())
+
+  @@unique([alias, entityType, entityId])
+  @@index([alias])
+  @@index([entityType, entityId])
+}
+
+model SearchDocument {
+  id             String     @id @default(cuid())
+  entityType     EntityType
+  entityId       String
+  title          String
+  subtitle       String?
+  description    String
+  slug           String?
+  url            String
+  tags           String[]   @default([])
+  aliases        String[]   @default([])
+  keywords       String[]   @default([])
+  boost          Int        @default(0)
+  relatedIds     String[]   @default([])
+  searchableText String
+  payload        Json       @default("{}")
+  publishedAt    DateTime?
+  updatedAt      DateTime   @updatedAt
+
+  @@unique([entityType, entityId])
+  @@index([entityType])
+  @@index([slug])
+}
+
+// ─── Entity Graph ────────────────────────────────────────────────────────────
+
+model EntityRelation {
+  id           String       @id @default(cuid())
+  sourceType   EntityType
+  sourceId     String
+  relationType RelationType
+  targetType   EntityType
+  targetId     String
+  metadata     Json?
+  createdAt    DateTime     @default(now())
+
+  @@unique([sourceType, sourceId, relationType, targetType, targetId])
+  @@index([sourceType, sourceId])
+  @@index([targetType, targetId])
+}
+
+// ─── Revisions (publish snapshots only) ──────────────────────────────────────
+
+model ContentRevision {
+  id           String     @id @default(cuid())
+  entityType   EntityType
+  entityId     String
+  revisionNum  Int
+  snapshot     Json
+  changeSummary String?
+  authorId     String?
+  author       User?      @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt    DateTime   @default(now())
+
+  @@index([entityType, entityId])
+}
+
+// ─── Media ───────────────────────────────────────────────────────────────────
+
+model MediaAsset {
+  id                String        @id @default(cuid())
+  status            ContentStatus @default(DRAFT)
+  kind              MediaKind
+  filename          String
+  mimeType          String
+  sizeBytes         Int
+  cloudinaryPublicId String       @unique
+  secureUrl         String
+  width             Int?
+  height            Int?
+  altText           String        @default("")
+  caption           String?
+  folder            String?
+  version           Int           @default(1)
+  deletedAt         DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  projectHero       Project[]     @relation("ProjectHeroMedia")
+  projectMedia      ProjectMedia[]
+}
+
+model ProjectMedia {
+  id        String     @id @default(cuid())
+  projectId String
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  mediaId   String
+  media     MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  sortOrder Int        @default(0)
+
+  @@unique([projectId, mediaId])
+}
+
+// ─── Project ─────────────────────────────────────────────────────────────────
+
+model Project {
+  id                   String        @id @default(cuid())
+  slug                 String        @unique
+  status               ContentStatus @default(DRAFT)
+  featured             Boolean       @default(false)
+  version              Int           @default(1)
+  title                String
+  overview             String        @default("")
+  problem              String        @default("")
+  solution             String        @default("")
+  architecture         String        @default("")
+  techStackSummary     String        @default("")
+  challenges           String        @default("")
+  lessons              String        @default("")
+  futureImprovements   String        @default("")
+  overviewJson         Json?
+  problemJson          Json?
+  solutionJson         Json?
+  architectureJson     Json?
+  challengesJson       Json?
+  lessonsJson          Json?
+  futureImprovementsJson Json?
+  githubUrl            String?
+  demoUrl              String?
+  seoTitle             String?
+  seoDescription       String?
+  searchBoost          Int           @default(0)
+  heroMediaId          String?
+  heroMedia            MediaAsset?   @relation("ProjectHeroMedia", fields: [heroMediaId], references: [id], onDelete: SetNull)
+  publishedAt          DateTime?
+  deletedAt            DateTime?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  media                ProjectMedia[]
+  activities           Activity[]    @relation("ActivityProject")
+
+  @@index([status, featured])
+  @@index([publishedAt])
+  @@index([deletedAt])
+}
+
+// ─── Activity ──────────────────────────────────────────────────────────────────
+
+model Activity {
+  id          String           @id @default(cuid())
+  slug        String           @unique
+  status      ContentStatus    @default(DRAFT)
+  version     Int              @default(1)
+  title       String
+  description String           @default("")
+  descriptionJson Json?
+  category    ActivityCategory @default(OTHER)
+  occurredAt  DateTime
+  pinned      Boolean          @default(false)
+  externalUrl String?
+  projectId   String?
+  project     Project?         @relation("ActivityProject", fields: [projectId], references: [id], onDelete: SetNull)
+  seoTitle    String?
+  seoDescription String?
+  searchBoost Int              @default(0)
+  publishedAt DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([status, pinned, occurredAt])
+  @@index([deletedAt])
+}
+
+// ─── Skill ───────────────────────────────────────────────────────────────────
+
+model Skill {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  status      ContentStatus @default(DRAFT)
+  version     Int           @default(1)
+  name        String
+  description String        @default("")
+  descriptionJson Json?
+  proficiency Int?
+  searchBoost Int           @default(0)
+  publishedAt DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status])
+  @@index([deletedAt])
+}
+
+// ─── Technology ──────────────────────────────────────────────────────────────
+
+model Technology {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  status      ContentStatus @default(DRAFT)
+  version     Int           @default(1)
+  name        String
+  description String        @default("")
+  category    String?
+  iconUrl     String?
+  searchBoost Int           @default(0)
+  publishedAt DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status])
+  @@index([deletedAt])
+}
+
+// ─── Achievement ─────────────────────────────────────────────────────────────
+
+model Achievement {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  status      ContentStatus @default(DRAFT)
+  version     Int           @default(1)
+  title       String
+  description String        @default("")
+  issuer      String?
+  achievedAt  DateTime?
+  proofUrl    String?
+  searchBoost Int           @default(0)
+  publishedAt DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status])
+  @@index([deletedAt])
+}
+
+// ─── Experience ──────────────────────────────────────────────────────────────
+
+model Experience {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  status      ContentStatus @default(DRAFT)
+  version     Int           @default(1)
+  role        String
+  company     String
+  location    String?
+  description String        @default("")
+  descriptionJson Json?
+  startDate   DateTime
+  endDate     DateTime?
+  current     Boolean       @default(false)
+  searchBoost Int           @default(0)
+  publishedAt DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status, startDate])
+  @@index([deletedAt])
+}
+
+// ─── Article ─────────────────────────────────────────────────────────────────
+
+model Article {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  status      ContentStatus @default(DRAFT)
+  version     Int           @default(1)
+  title       String
+  excerpt     String        @default("")
+  body        String        @default("")
+  bodyJson    Json?
+  seoTitle    String?
+  seoDescription String?
+  searchBoost Int           @default(0)
+  publishedAt DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status, publishedAt])
+  @@index([deletedAt])
+}
+
+// ─── Video ───────────────────────────────────────────────────────────────────
+
+model Video {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  status      ContentStatus @default(DRAFT)
+  version     Int           @default(1)
+  title       String
+  description String        @default("")
+  embedUrl    String
+  platform    String?
+  searchBoost Int           @default(0)
+  publishedAt DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status])
+  @@index([deletedAt])
+}
+
+// ─── Resume ──────────────────────────────────────────────────────────────────
+
+model Resume {
+  id          String        @id @default(cuid())
+  status      ContentStatus @default(DRAFT)
+  version     Int           @default(1)
+  headline    String        @default("")
+  summary     String        @default("")
+  summaryJson Json?
+  contactEmail String?
+  contactPhone String?
+  location    String?
+  websiteUrl  String?
+  pdfMediaId  String?
+  publishedAt DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  entries     ResumeEntry[]
+}
+
+model ResumeEntry {
+  id          String   @id @default(cuid())
+  resumeId    String
+  resume      Resume   @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  sectionType String
+  title       String
+  subtitle    String?
+  content     String   @default("")
+  contentJson Json?
+  startDate   DateTime?
+  endDate     DateTime?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([resumeId, sortOrder])
+}
+
+// ─── Navigation ──────────────────────────────────────────────────────────────
+
+model NavigationItem {
+  id        String             @id @default(cuid())
+  label     String
+  href      String
+  location  NavigationLocation
+  sortOrder Int                @default(0)
+  visible   Boolean            @default(true)
+  icon      String?
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  @@index([location, sortOrder])
+}
+
+model NavigationAction {
+  id          String        @id @default(cuid())
+  status      ContentStatus @default(PUBLISHED)
+  label       String
+  description String        @default("")
+  href        String
+  icon        String?
+  searchBoost Int           @default(10)
+  sortOrder   Int           @default(0)
+  deletedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status])
+}
+
+// ─── Settings ────────────────────────────────────────────────────────────────
+
+model SiteSetting {
+  id            String           @id @default(cuid())
+  namespace     SettingNamespace
+  key           String
+  value         Json
+  schemaVersion Int              @default(1)
+  updatedAt     DateTime         @updatedAt
+
+  @@unique([namespace, key])
+  @@index([namespace])
+}
+
+// ─── Rate limiting (Postgres-backed, no Redis) ───────────────────────────────
+
+model RateLimitEntry {
+  id        String   @id @default(cuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}
