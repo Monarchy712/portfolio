@@ -51,3 +51,10 @@ export async function deleteSkillAction(id: string) {
   if (result.success) revalidatePath(BASE);
   return result;
 }
+
+export async function restoreSkillAction(id: string) {
+  await requireUserId();
+  const result = await handleAction(() => skillService.restore(id));
+  if (result.success) revalidatePath(BASE);
+  return result;
+}

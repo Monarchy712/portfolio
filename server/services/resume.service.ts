@@ -91,8 +91,10 @@ export const resumeService = {
   },
 
   async deleteEntry(raw: unknown) {
-    const { id } = deleteResumeEntrySchema.parse(raw);
-    await resumeRepository.deleteEntry(id);
+    const input = deleteResumeEntrySchema
+      .extend({ resumeId: z.string().cuid() })
+      .parse(raw);
+    await resumeRepository.deleteEntry(input.id, input.resumeId);
     revalidateResume();
   },
 

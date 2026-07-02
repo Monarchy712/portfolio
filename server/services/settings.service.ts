@@ -16,6 +16,7 @@ import { indexNavigationAction } from "@/server/search/indexers";
 import { removeSearchDocument } from "@/server/search/search.service";
 import { EntityType } from "@prisma/client";
 import { entityIdSchema } from "@/server/validation/common";
+import { SETTING_NAMESPACES } from "@/config/constants";
 
 export const settingsService = {
   getNamespace(namespace: SettingNamespace) {
@@ -24,19 +25,7 @@ export const settingsService = {
 
   getAll() {
     return Promise.all(
-      (
-        [
-          "SITE",
-          "HOMEPAGE",
-          "BOOT",
-          "NAVIGATION",
-          "SEO",
-          "THEME",
-          "CONTACT",
-          "TERMINAL",
-          "PORTFOLIO",
-        ] as SettingNamespace[]
-      ).map(async (namespace) => ({
+      SETTING_NAMESPACES.map(async (namespace) => ({
         namespace,
         settings: await settingsRepository.getNamespace(namespace),
       })),

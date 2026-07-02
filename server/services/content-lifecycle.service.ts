@@ -80,8 +80,3 @@ export function assertNotArchived(status: ContentStatus): void {
     throw new ConflictError("Content is archived. Restore before editing.");
   }
 }
-
-export function ensureFound<T>(entity: T | null, name: string): T {
-  if (!entity) throw new NotFoundError(name);
-  return entity;
-}

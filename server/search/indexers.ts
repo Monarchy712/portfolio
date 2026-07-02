@@ -428,12 +428,3 @@ export async function indexNavigationAction(action: {
     publishedAt: new Date(),
   });
 }
-
-export async function reindexAllTags(): Promise<number> {
-  const prisma = (await import("@/database/client")).default;
-  const tags = await prisma.tag.findMany();
-  for (const tag of tags) {
-    await indexTag(tag);
-  }
-  return tags.length;
-}

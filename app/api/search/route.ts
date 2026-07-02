@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ results: [] });
   }
 
-  const entityType = parsed.data.entityType as EntityType | undefined;
+  const entityType = parsed.data.entityType;
   const results = await searchEntities(
     parsed.data.q,
     parsed.data.limit,

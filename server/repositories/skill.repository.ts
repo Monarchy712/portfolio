@@ -127,6 +127,13 @@ export const skillRepository = {
     });
   },
 
+  async restore(id: string) {
+    return prisma.skill.update({
+      where: { id },
+      data: { deletedAt: null, status: "DRAFT" },
+    });
+  },
+
   async getMetadataForSearch(id: string) {
     const [tags, aliases] = await Promise.all([
       getTagNames(EntityType.SKILL, id),

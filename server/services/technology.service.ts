@@ -85,4 +85,10 @@ export const technologyService = {
     await technologyRepository.softDelete(id);
     revalidate(technology.slug);
   },
+
+  async restore(id: string) {
+    const technology = await technologyRepository.findById(id);
+    await technologyRepository.restore(id);
+    revalidate(technology.slug);
+  },
 };

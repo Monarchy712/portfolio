@@ -13,8 +13,8 @@ import {
 } from "@/server/validation/media";
 import {
   deleteCloudinaryAsset,
-  inferMediaKind,
 } from "@/server/storage/cloudinary";
+import { inferMediaKind } from "@/lib/media";
 
 export const mediaService = {
   list(raw: unknown) {

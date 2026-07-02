@@ -42,14 +42,6 @@ export const updateProjectSchema = createProjectSchema.partial().extend({
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
 
-export const publishEntitySchema = z.object({
-  id: z.string().cuid(),
-});
-
-export const archiveEntitySchema = publishEntitySchema;
-
-export const softDeleteEntitySchema = publishEntitySchema;
-
 export const listProjectsSchema = z.object({
   status: contentStatusSchema.optional(),
   search: z.string().optional(),

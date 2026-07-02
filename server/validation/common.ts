@@ -1,5 +1,5 @@
-import { z } from "zod";
 import { EntityType, RelationType } from "@prisma/client";
+import { z } from "zod";
 
 export const contentStatusSchema = z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]);
 
@@ -35,7 +35,7 @@ export const tagNamesSchema = z.array(z.string().min(1).max(50)).default([]);
 export const searchQuerySchema = z.object({
   q: z.string().min(2).max(100),
   limit: z.coerce.number().int().min(1).max(50).default(20),
-  entityType: z.string().optional(),
+  entityType: z.nativeEnum(EntityType).optional(),
 });
 
 export const relationInputSchema = z.object({

@@ -8,32 +8,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-
-type Field = {
-  key: string;
-  label: string;
-  type: "text" | "textarea";
-};
+import {
+  coerceSettingsPayload,
+  readSettingValue,
+  type SettingsField,
+} from "@/lib/settings-fields";
 
 type SettingsFormProps = {
   title: string;
   description: string;
   namespace: SettingNamespace;
   initialSettings: Record<string, unknown>;
-  fields: Field[];
+  fields: SettingsField[];
 };
-
-function readFieldValue(
-  settings: Record<string, unknown>,
-  key: string,
-): string {
-  const value = settings[key];
-  if (typeof value === "string") return value;
-  if (value && typeof value === "object" && "value" in value) {
-    return String((value as { value: unknown }).value ?? "");
-  }
-  return "";
-}
 
 export function SettingsForm({
   title,
@@ -46,22 +33,31 @@ export function SettingsForm({
     Object.fromEntries(
       fields.map((field) => [
         field.key,
-        readFieldValue(initialSettings, field.key),
+        readSettingValue(initialSettings, field.key, field.type),
       ]),
     ),
   );
   const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState(false);
   const [saving, setSaving] = useState(false);
 
   async function onSave() {
     setSaving(true);
     setMessage(null);
+    setError(false);
+
     const result = await upsertSettingsBulkAction({
       namespace,
-      settings: values,
+      settings: coerceSettingsPayload(fields, values),
     });
+
     setSaving(false);
-    setMessage(result.success ? "Saved" : result.error);
+    if (result.success) {
+      setMessage("Saved");
+    } else {
+      setError(true);
+      setMessage(result.error);
+    }
   }
 
   return (
@@ -78,10 +74,13 @@ export function SettingsForm({
           {fields.map((field) => (
             <div key={field.key} className="space-y-2">
               <Label htmlFor={field.key}>{field.label}</Label>
-              {field.type === "textarea" ? (
+              {field.type === "textarea" || field.type === "lines" ? (
                 <Textarea
                   id={field.key}
-                  rows={4}
+                  rows={field.type === "lines" ? 6 : 4}
+                  placeholder={
+                    field.type === "lines" ? "One line per boot message" : undefined
+                  }
                   value={values[field.key] ?? ""}
                   onChange={(e) =>
                     setValues((prev) => ({
@@ -90,9 +89,25 @@ export function SettingsForm({
                     }))
                   }
                 />
+              ) : field.type === "boolean" ? (
+                <select
+                  id={field.key}
+                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+                  value={values[field.key] ?? "false"}
+                  onChange={(e) =>
+                    setValues((prev) => ({
+                      ...prev,
+                      [field.key]: e.target.value,
+                    }))
+                  }
+                >
+                  <option value="true">Enabled</option>
+                  <option value="false">Disabled</option>
+                </select>
               ) : (
                 <Input
                   id={field.key}
+                  type={field.type === "number" ? "number" : "text"}
                   value={values[field.key] ?? ""}
                   onChange={(e) =>
                     setValues((prev) => ({
@@ -105,10 +120,17 @@ export function SettingsForm({
             </div>
           ))}
           {message ? (
-            <p className="text-sm text-muted-foreground">{message}</p>
+            <p
+              className={
+                error ? "text-sm text-destructive" : "text-sm text-muted-foreground"
+              }
+              role={error ? "alert" : undefined}
+            >
+              {message}
+            </p>
           ) : null}
           <Button onClick={onSave} disabled={saving}>
-            Save settings
+            {saving ? "Saving…" : "Save settings"}
           </Button>
         </CardContent>
       </Card>

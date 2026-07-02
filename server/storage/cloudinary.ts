@@ -1,35 +1,22 @@
 import { v2 as cloudinary } from "cloudinary";
+import { getEnv } from "@/config/env";
+
+export { inferMediaKind } from "@/lib/media";
 
 let configured = false;
 
 export function getCloudinary() {
   if (!configured) {
+    const env = getEnv();
     cloudinary.config({
-      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-      api_key: process.env.CLOUDINARY_API_KEY,
-      api_secret: process.env.CLOUDINARY_API_SECRET,
+      cloud_name: env.CLOUDINARY_CLOUD_NAME,
+      api_key: env.CLOUDINARY_API_KEY,
+      api_secret: env.CLOUDINARY_API_SECRET,
       secure: true,
     });
     configured = true;
   }
   return cloudinary;
-}
-
-export function inferMediaKind(
-  mimeType: string,
-): "IMAGE" | "VIDEO" | "PDF" | "DOCUMENT" | "DIAGRAM" | "OTHER" {
-  if (mimeType.startsWith("image/svg")) return "DIAGRAM";
-  if (mimeType.startsWith("image/")) return "IMAGE";
-  if (mimeType.startsWith("video/")) return "VIDEO";
-  if (mimeType === "application/pdf") return "PDF";
-  if (
-    mimeType.startsWith("text/") ||
-    mimeType.includes("document") ||
-    mimeType.includes("drawio")
-  ) {
-    return mimeType.includes("drawio") ? "DIAGRAM" : "DOCUMENT";
-  }
-  return "OTHER";
 }
 
 export async function deleteCloudinaryAsset(publicId: string): Promise<void> {

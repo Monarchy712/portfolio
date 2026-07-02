@@ -85,4 +85,10 @@ export const skillService = {
     await skillRepository.softDelete(id);
     revalidate(skill.slug);
   },
+
+  async restore(id: string) {
+    const skill = await skillRepository.findById(id);
+    await skillRepository.restore(id);
+    revalidate(skill.slug);
+  },
 };

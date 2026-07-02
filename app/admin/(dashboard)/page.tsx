@@ -1,44 +1,39 @@
 import Link from "next/link";
-import prisma from "@/database/client";
+import { dashboardService } from "@/server/services/dashboard.service";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/features/admin/components/page-header";
 import { ADMIN_PREFIX } from "@/config/constants";
 
 export default async function AdminDashboardPage() {
-  const [projects, activities, media, published] = await Promise.all([
-    prisma.project.count({ where: { deletedAt: null } }),
-    prisma.activity.count({ where: { deletedAt: null } }),
-    prisma.mediaAsset.count({ where: { deletedAt: null } }),
-    prisma.project.count({
-      where: { deletedAt: null, status: "PUBLISHED" },
-    }),
-  ]);
+  const stats = await dashboardService.getStats();
 
-  const stats = [
-    { label: "Projects", value: projects, href: `${ADMIN_PREFIX}/projects` },
-    {
-      label: "Published projects",
-      value: published,
-      href: `${ADMIN_PREFIX}/projects`,
-    },
-    {
-      label: "Activities",
-      value: activities,
-      href: `${ADMIN_PREFIX}/activities`,
-    },
-    { label: "Media assets", value: media, href: `${ADMIN_PREFIX}/media` },
+  const cards = [
+    { label: "Projects", value: stats.projects, href: `${ADMIN_PREFIX}/projects` },
+    { label: "Published", value: stats.publishedProjects, href: `${ADMIN_PREFIX}/projects` },
+    { label: "Drafts", value: stats.draftProjects, href: `${ADMIN_PREFIX}/projects` },
+    { label: "Activities", value: stats.activities, href: `${ADMIN_PREFIX}/activities` },
+    { label: "Skills", value: stats.skills, href: `${ADMIN_PREFIX}/skills` },
+    { label: "Technologies", value: stats.technologies, href: `${ADMIN_PREFIX}/technologies` },
+    { label: "Achievements", value: stats.achievements, href: `${ADMIN_PREFIX}/achievements` },
+    { label: "Experience", value: stats.experience, href: `${ADMIN_PREFIX}/experience` },
+    { label: "Articles", value: stats.articles, href: `${ADMIN_PREFIX}/articles` },
+    { label: "Videos", value: stats.videos, href: `${ADMIN_PREFIX}/videos` },
+    { label: "Media", value: stats.media, href: `${ADMIN_PREFIX}/media` },
   ];
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">
-          Operating system for your portfolio content.
-        </p>
-      </div>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => (
+      <PageHeader
+        title="Dashboard"
+        description="Operating system for your portfolio content."
+      >
+        <Button asChild variant="outline" size="sm">
+          <Link href={`${ADMIN_PREFIX}/search`}>Open search</Link>
+        </Button>
+      </PageHeader>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {cards.map((stat) => (
           <Card key={stat.label}>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -46,7 +41,9 @@ export default async function AdminDashboardPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="flex items-center justify-between">
-              <span className="text-3xl font-bold">{stat.value}</span>
+              <span className="text-3xl font-bold tabular-nums">
+                {stat.value}
+              </span>
               <Button asChild variant="outline" size="sm">
                 <Link href={stat.href}>Manage</Link>
               </Button>

@@ -142,6 +142,13 @@ export const technologyRepository = {
     });
   },
 
+  async restore(id: string) {
+    return prisma.technology.update({
+      where: { id },
+      data: { deletedAt: null, status: "DRAFT" },
+    });
+  },
+
   async getMetadataForSearch(id: string) {
     const [tags, aliases] = await Promise.all([
       getTagNames(EntityType.TECHNOLOGY, id),

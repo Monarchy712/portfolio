@@ -82,6 +82,11 @@ export const resumeRepository = {
 
   async upsertEntry(input: UpsertResumeEntryInput) {
     if (input.id) {
+      const existing = await prisma.resumeEntry.findFirst({
+        where: { id: input.id, resumeId: input.resumeId },
+      });
+      if (!existing) throw new NotFoundError("Resume entry");
+
       return prisma.resumeEntry.update({
         where: { id: input.id },
         data: {
@@ -99,7 +104,11 @@ export const resumeRepository = {
     return prisma.resumeEntry.create({ data: input });
   },
 
-  async deleteEntry(id: string) {
+  async deleteEntry(id: string, resumeId: string) {
+    const existing = await prisma.resumeEntry.findFirst({
+      where: { id, resumeId },
+    });
+    if (!existing) throw new NotFoundError("Resume entry");
     return prisma.resumeEntry.delete({ where: { id } });
   },
 

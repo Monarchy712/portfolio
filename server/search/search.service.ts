@@ -144,5 +144,5 @@ export async function searchEntities(
     LIMIT ${limit}
   `;
 
-  return rows.filter((r: SearchResultItem) => r.score > 0);
+  return rows.filter((r) => r.score > 0);
 }
